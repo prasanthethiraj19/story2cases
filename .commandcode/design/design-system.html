@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>story2cases design system</title>
+    <link rel="stylesheet" href="../../web/styles.css" />
+    <style>
+      /* Documentation layout only. All values below come from web/styles.css. */
+      body { padding: var(--s8); }
+      .ds { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--s9); }
+      .ds h1 { font-size: var(--step-3); }
+      .ds h2 { font-size: var(--step-1); border-bottom: 1px solid var(--line); padding-bottom: var(--s2); margin-bottom: var(--s4); }
+      .ds h3 { font-size: var(--step-0); color: var(--text-dim); margin-bottom: var(--s3); }
+      .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+      .sw { border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
+      .sw .chipbox { height: 56px; }
+      .sw .meta { padding: var(--s2) var(--s3); font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+      .sw .name { color: var(--text); font-family: var(--font-ui); font-size: var(--step--1); }
+      .specimen p { margin-bottom: var(--s2); }
+      .rowwrap { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: center; }
+      .surface { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s4); background: var(--surface); }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s6); }
+    </style>
+  </head>
+  <body>
+    <div class="ds">
+      <header>
+        <h1>story2cases design system</h1>
+        <p class="hint">Product register, dark utility. Every swatch and specimen below reads the project tokens from <span class="mono">web/styles.css</span>.</p>
+      </header>
+
+      <section>
+        <h2>Chrome</h2>
+        <div class="swatches">
+          <div class="sw"><div class="chipbox" style="background: var(--bg)"></div><div class="meta"><div class="name">--bg</div>oklch(0.182 0.012 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--bg-rail)"></div><div class="meta"><div class="name">--bg-rail</div>oklch(0.202 0.013 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--surface)"></div><div class="meta"><div class="name">--surface</div>oklch(0.226 0.014 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--surface-2)"></div><div class="meta"><div class="name">--surface-2</div>oklch(0.262 0.015 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--surface-3)"></div><div class="meta"><div class="name">--surface-3</div>oklch(0.302 0.016 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--line)"></div><div class="meta"><div class="name">--line</div>oklch(0.322 0.016 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--line-strong)"></div><div class="meta"><div class="name">--line-strong</div>oklch(0.402 0.018 236)</div></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Text and accent</h2>
+        <div class="swatches">
+          <div class="sw"><div class="chipbox" style="background: var(--text)"></div><div class="meta"><div class="name">--text</div>oklch(0.945 0.008 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--text-dim)"></div><div class="meta"><div class="name">--text-dim</div>oklch(0.828 0.012 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--text-muted)"></div><div class="meta"><div class="name">--text-muted</div>oklch(0.804 0.014 236)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--accent)"></div><div class="meta"><div class="name">--accent</div>oklch(0.772 0.114 203)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--accent-strong)"></div><div class="meta"><div class="name">--accent-strong</div>oklch(0.712 0.124 203)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--accent-ink)"></div><div class="meta"><div class="name">--accent-ink</div>oklch(0.19 0.03 203)</div></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>State</h2>
+        <div class="swatches">
+          <div class="sw"><div class="chipbox" style="background: var(--ok)"></div><div class="meta"><div class="name">--ok</div>oklch(0.756 0.146 152)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--warn)"></div><div class="meta"><div class="name">--warn</div>oklch(0.802 0.132 78)</div></div>
+          <div class="sw"><div class="chipbox" style="background: var(--danger)"></div><div class="meta"><div class="name">--danger</div>oklch(0.792 0.146 25)</div></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Type scale</h2>
+        <div class="specimen">
+          <p style="font-size: var(--step-3)">Step 3 · 27px · start headline</p>
+          <p style="font-size: var(--step-2)">Step 2 · 21px · section and metric value</p>
+          <p style="font-size: var(--step-1)">Step 1 · 17px · story title</p>
+          <p style="font-size: var(--step-0)">Step 0 · 15px · body</p>
+          <p style="font-size: var(--step--1); color: var(--text-dim)">Step -1 · 13px · labels and table cells</p>
+          <p class="mono" style="font-family: var(--font-mono)">--font-mono · TC-001 · 1,240</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Buttons</h2>
+        <div class="rowwrap">
+          <button class="btn primary">Generate</button>
+          <button class="btn">Regenerate</button>
+          <button class="btn ghost">Cancel</button>
+          <button class="btn danger">Delete story</button>
+          <button class="btn sm">Add case</button>
+          <button class="btn" disabled>Disabled</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Inputs</h2>
+        <div class="grid2">
+          <label class="field"><span>Story or ticket id</span><input type="text" placeholder="INS-42" /></label>
+          <label class="field"><span>Priority</span><select><option>P0</option><option>P1</option><option>P2</option></select></label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Chips</h2>
+        <div class="rowwrap">
+          <span class="chip p0">P0</span>
+          <span class="chip p1">P1</span>
+          <span class="chip p2">P2</span>
+          <span class="chip type">negative <span class="mono">×6</span></span>
+          <span class="chip ac">AC-1</span>
+          <span class="status"><span class="dot ok"></span>Jira connected</span>
+          <span class="status"><span class="dot off"></span>AI off</span>
+        </div>
+      </section>
+
+      <section>
+        <h2>Metrics</h2>
+        <div class="panel">
+          <div class="metrics flat">
+            <div class="metric is-accent"><div class="v">19</div><div class="k">total cases</div></div>
+            <div class="metric"><div class="v">4</div><div class="k">acceptance criteria</div></div>
+            <div class="metric"><div class="v">6</div><div class="k">P0 cases</div></div>
+            <div class="metric"><div class="v">2</div><div class="k">source documents</div></div>
+          </div>
+          <div class="bytype">
+            <span class="hint">By type</span>
+            <span class="chip type">negative <span class="mono">×6</span></span>
+            <span class="chip type">positive <span class="mono">×5</span></span>
+            <span class="chip type">boundary <span class="mono">×1</span></span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Table row and expanded detail</h2>
+        <div class="table-wrap">
+          <table class="cases">
+            <thead><tr><th>ID</th><th>Priority</th><th>Type</th><th>Traces to</th><th>Title</th><th>Steps</th><th></th></tr></thead>
+            <tbody>
+              <tr class="case-row open">
+                <td class="tc-id">TC-001</td>
+                <td><span class="chip p0">P0</span></td>
+                <td><span class="chip type">positive</span></td>
+                <td><span class="chip ac">AC-1</span></td>
+                <td class="tc-title">Verify the order is confirmed: happy path</td>
+                <td class="mono" style="color: var(--text-muted)">5</td>
+                <td><span class="chev">›</span></td>
+              </tr>
+              <tr class="case-detail">
+                <td colspan="7">
+                  <div class="reveal open"><div class="reveal-inner">
+                    <div class="detail">
+                      <div class="detail-grid">
+                        <div><h4>Preconditions</h4><ul><li>A cart with items</li></ul></div>
+                        <div><h4>Expected result</h4><p>The order is confirmed</p></div>
+                      </div>
+                      <div><h4>Steps</h4>
+                        <ol class="steps">
+                          <li><div><div class="step-act">Prepare the precondition: A cart with items</div><div class="step-exp">Precondition is met</div></div></li>
+                          <li><div><div class="step-act">The buyer pays with a valid card</div><div class="step-exp">The action is processed without errors</div></div></li>
+                        </ol>
+                      </div>
+                    </div>
+                  </div></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>States</h2>
+        <div class="grid2">
+          <div class="surface"><div class="empty-state"><strong>No cases yet</strong><span>Generate cases from the source, or add one by hand.</span><button class="btn primary">Generate cases</button></div></div>
+          <div class="surface"><div class="doc-item"><span>requirement.md<span class="doc-meta"> · 1,240 chars · text</span></span><button class="btn icon danger" aria-label="Remove">×</button></div></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

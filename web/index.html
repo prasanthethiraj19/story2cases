@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>story2cases</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="brand">
+          <span class="brand-mark">s2c</span>
+          <div class="brand-text">
+            <h1>story2cases</h1>
+            <p>Requirements to traceable test cases</p>
+          </div>
+        </div>
+
+        <div class="rail-actions">
+          <div class="nav-pair">
+            <button class="btn nav-btn active" id="nav-home">Home</button>
+            <button class="btn nav-btn" id="nav-generate">Generate</button>
+          </div>
+          <button class="btn primary block" id="new-story-btn">New story</button>
+          <input id="search" class="search" type="text" placeholder="Filter by id or title" aria-label="Filter stories" />
+        </div>
+
+        <div class="rail-label"><span>Stories</span><span class="count" id="rail-count">0</span></div>
+        <ul class="story-list" id="story-list"></ul>
+        <p class="hint" id="story-list-empty" style="padding: 0 16px" hidden>No stories match.</p>
+
+        <div class="rail-foot">
+          <div class="row" id="config-badges"></div>
+          <div class="row">
+            <button class="btn ghost sm" id="about-btn">About</button>
+            <button class="btn ghost sm" id="settings-btn">Settings</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="contextbar" id="contextbar" hidden></div>
+        <div class="scroll">
+          <section id="home-view" hidden></section>
+          <section id="try-view" hidden></section>
+
+          <section id="new-panel" hidden>
+            <div class="stack">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Add a story</h3>
+                  <span class="hint">Attach documents, paste text, or pull from a link</span>
+                </div>
+                <div class="panel-body">
+                  <div class="quick-strip">
+                    <span class="hint">First time here? Run the built-in sample first.</span>
+                    <div class="row">
+                      <button class="btn sm" id="try-sample-btn">Try me</button>
+                      <a class="btn sm" href="/api/sample/story.pdf">Sample story (PDF)</a>
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <label class="field"><span>Title</span><input id="f-title" type="text" placeholder="User login" /></label>
+                    <label class="field"><span>Story or ticket id</span><input id="f-id" type="text" placeholder="INS-42" /></label>
+                  </div>
+
+                  <label class="field">
+                    <span>Story link (Jira or ADO). Optional</span>
+                    <input id="f-link" type="url" placeholder="https://yourco.atlassian.net/browse/INS-42" />
+                  </label>
+
+                  <div class="row" style="margin-bottom: var(--s4)">
+                    <label class="btn file-btn">
+                      Attach documents
+                      <input type="file" id="f-file" multiple accept=".md,.markdown,.txt,.json,.csv,.yaml,.yml,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*" />
+                    </label>
+                    <button class="btn" id="btn-fetch-link">Fetch from link</button>
+                    <label class="inline"><input type="checkbox" id="f-llm" /> Augment with AI</label>
+                    <span class="hint" id="llm-note"></span>
+                  </div>
+
+                  <ul class="docs" id="docs-list"></ul>
+                  <p class="hint" id="link-note" style="margin-bottom: var(--s4)">Markdown, text, JSON, PDF, or a screenshot. Attach several and the cases are generated from all of them together.</p>
+
+                  <label class="field">
+                    <span>Requirement or story text</span>
+                    <textarea id="f-text" rows="10" placeholder="As a user I want…&#10;&#10;## Acceptance Criteria&#10;- Given … When … Then …"></textarea>
+                  </label>
+
+                  <div class="row end">
+                    <button class="btn" id="btn-preview">Preview parse</button>
+                    <button class="btn primary" id="btn-generate">Generate</button>
+                  </div>
+                  <pre class="preview" id="preview" hidden></pre>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="detail" hidden></section>
+        </div>
+      </main>
+    </div>
+
+    <div class="drawer-scrim" id="drawer-scrim"></div>
+    <aside class="drawer" id="drawer" aria-label="Test case editor">
+      <div class="drawer-head" id="drawer-head"></div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </aside>
+
+    <div class="modal-backdrop" id="modal" hidden><div class="modal" id="modal-body"></div></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

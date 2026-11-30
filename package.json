@@ -1,0 +1,43 @@
+{
+  "name": "story2cases",
+  "version": "0.1.0",
+  "description": "Generate structured, traceable test cases from user stories and acceptance criteria",
+  "type": "module",
+  "bin": {
+    "story2cases": "./dist/index.js"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/server/index.ts",
+    "serve": "tsx src/server/index.ts",
+    "sample": "tsx src/scripts/make-sample.ts",
+    "fixtures": "tsx src/scripts/make-test-fixtures.ts",
+    "test": "node --test --import tsx \"tests/**/*.test.ts\"",
+    "build": "tsc -p tsconfig.json"
+  },
+  "keywords": [
+    "qa",
+    "testing",
+    "test-cases",
+    "bdd",
+    "playwright",
+    "gherkin"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "commander": "^12.1.0",
+    "docx": "^9.16.0",
+    "express": "^4.21.2",
+    "pdfjs-dist": "^4.8.69",
+    "pdfkit": "^0.21.0",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.25",
+    "@types/node": "^22.20.5",
+    "@types/pdfkit": "^0.17.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

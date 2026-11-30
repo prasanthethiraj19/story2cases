@@ -1,0 +1,225 @@
+export interface ExtractResult {
+  text: string;
+  method: 'text' | 'pdf' | 'ocr';
+  pages?: number;
+  note?: string;
+}
+
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i;
+
+export function detectKind(mime: string, filename: string): 'pdf' | 'image' | 'text' {
+  const lower = filename.toLowerCase();
+  if (mime === 'application/pdf' || lower.endsWith('.pdf')) return 'pdf';
+  if (mime.startsWith('image/') || IMAGE_EXT.test(lower)) return 'image';
+  return 'text';
+}
+
+export async function extractText(buffer: Buffer, mime: string, filename: string): Promise<ExtractResult> {
+  const kind = detectKind(mime, filename);
+  if (kind === 'pdf') return extractPdf(buffer);
+  if (kind === 'image') return extractImage(buffer);
+  return { text: buffer.toString('utf8'), method: 'text' };
+}
+
+async function extractPdf(buffer: Buffer): Promise<ExtractResult> {
+  const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const canvasLib = await loadCanvasLib();
+  const params: any = {
+    data: new Uint8Array(buffer),
+    useSystemFonts: true,
+    isEvalSupported: false,
+    disableFontFace: true,
+  };
+  if (canvasLib) params.CanvasFactory = makeCanvasFactory(canvasLib);
+
+  const doc = await pdfjs.getDocument(params).promise;
+
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    pages.push(itemsToLines(content.items as any[]));
+  }
+  const totalPages = doc.numPages;
+
+  const text = pages.join('\n\n').trim();
+  if (text) {
+    await doc.destroy();
+    return { text, method: 'pdf', pages: totalPages };
+  }
+
+  // Scanned PDFs carry images, not text. Rasterise each page and OCR it so the
+  // user does not have to convert the document themselves.
+  const ocrText = await ocrPdfPages(doc, totalPages);
+  await doc.destroy();
+
+  if (!ocrText.trim()) {
+    throw new Error(
+      'This PDF has no text layer and OCR could not read it either. Try a sharper scan, or paste the story text.',
+    );
+  }
+
+  return {
+    text: ocrText.trim(),
+    method: 'ocr',
+    pages: totalPages,
+    note: 'This PDF was a scan, so its pages were read with OCR. Check the parsed criteria in the preview.',
+  };
+}
+
+async function loadCanvasLib(): Promise<any | null> {
+  try {
+    return await import('@napi-rs/canvas');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * pdf.js resolves `require('canvas')` internally, which is not installed here.
+ * Supply a canvas factory (constructed with `new`) backed by @napi-rs/canvas so
+ * pages can be rasterised for OCR.
+ */
+function makeCanvasFactory(canvasLib: any): any {
+  return class NapiCanvasFactory {
+    _createCanvas(width: number, height: number) {
+      return canvasLib.createCanvas(Math.max(1, width), Math.max(1, height));
+    }
+    create(width: number, height: number) {
+      const canvas = this._createCanvas(width, height);
+      return { canvas, context: canvas.getContext('2d') };
+    }
+    reset(target: any) {
+      if (target?.canvas) {
+        target.canvas.width = 0;
+        target.canvas.height = 0;
+      }
+    }
+    destroy(target: any) {
+      if (target?.canvas) {
+        target.canvas.width = 0;
+        target.canvas.height = 0;
+      }
+    }
+  };
+}
+
+async function ocrPdfPages(doc: any, totalPages: number): Promise<string> {
+  const canvas = await loadCanvasLib();
+  if (!canvas) {
+    throw new Error(
+      'No selectable text found in the PDF, and OCR rendering is unavailable. Install @napi-rs/canvas, or upload the page as an image.',
+    );
+  }
+
+  const pages: string[] = [];
+  const limit = Math.min(totalPages, 20);
+
+  for (let i = 1; i <= limit; i++) {
+    const page = await doc.getPage(i);
+    const viewport = page.getViewport({ scale: 2 });
+    const target = canvas.createCanvas(
+      Math.ceil(viewport.width),
+      Math.ceil(viewport.height),
+    );
+    const context = target.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, target.width, target.height);
+
+    await page.render({ canvasContext: context as any, viewport }).promise;
+
+    const png = target.toBuffer('image/png');
+    const result = await ocrBuffer(png);
+    if (result.trim()) pages.push(result.trim());
+  }
+
+  return pages.join('\n\n');
+}
+
+async function ocrBuffer(buffer: Buffer): Promise<string> {
+  let tesseract: any;
+  try {
+    tesseract = await import('tesseract.js');
+  } catch {
+    throw new Error('OCR is not available. Paste the story text instead.');
+  }
+
+  const worker = await tesseract.createWorker('eng');
+  try {
+    const { data } = await worker.recognize(buffer);
+    return String(data?.text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+  } catch (error) {
+    throw new Error(`OCR failed: ${(error as Error).message}.`);
+  } finally {
+    await worker.terminate().catch(() => undefined);
+  }
+}
+
+/**
+ * Group PDF text items into lines using their baseline, so structure (headings,
+ * bullets, criteria) survives extraction instead of collapsing into one line.
+ */
+function itemsToLines(items: any[]): string {
+  const rows: Array<{ y: number; x: number; text: string }> = [];
+
+  for (const item of items) {
+    const text = typeof item?.str === 'string' ? item.str : '';
+    if (!text.trim()) continue;
+    const x = Number(item.transform?.[4] ?? 0);
+    const y = Number(item.transform?.[5] ?? 0);
+    rows.push({ x, y, text });
+  }
+
+  if (!rows.length) return '';
+
+  rows.sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
+
+  const lines: string[] = [];
+  let current: typeof rows = [];
+  let baseline = rows[0].y;
+
+  const flush = () => {
+    if (!current.length) return;
+    const joined = current
+      .sort((a, b) => a.x - b.x)
+      .map((r) => r.text)
+      .join(' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\s+([,.;:])/g, '$1')
+      .trim();
+    if (joined) lines.push(joined);
+    current = [];
+  };
+
+  for (const row of rows) {
+    if (Math.abs(row.y - baseline) > 2) {
+      flush();
+      baseline = row.y;
+    }
+    current.push(row);
+  }
+  flush();
+
+  return lines.join('\n');
+}
+
+async function extractImage(buffer: Buffer): Promise<ExtractResult> {
+  let tesseract: any;
+  try {
+    tesseract = await import('tesseract.js');
+  } catch {
+    throw new Error('Image OCR is not available. Paste the story text instead.');
+  }
+
+  const worker = await tesseract.createWorker('eng');
+  try {
+    const { data } = await worker.recognize(buffer);
+    const text = String(data?.text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) throw new Error('OCR found no text in the image.');
+    return { text, method: 'ocr' };
+  } catch (error) {
+    throw new Error(`OCR failed: ${(error as Error).message}. Try a clearer image or paste the text directly.`);
+  } finally {
+    await worker.terminate().catch(() => undefined);
+  }
+}

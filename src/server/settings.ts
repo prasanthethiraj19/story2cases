@@ -1,6 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { getStore } from './storage.js';
 
 export interface Settings {
   llmBaseUrl?: string;
@@ -11,30 +9,26 @@ export interface Settings {
   jiraToken?: string;
 }
 
-const DATA_DIR =
-  process.env.S2C_DATA_DIR ?? fileURLToPath(new URL('../../data', import.meta.url));
-const FILE = join(DATA_DIR, 'settings.json');
+const SETTINGS_KEY = 'settings';
 
-export function loadSettings(): Settings {
-  if (!existsSync(FILE)) return {};
+export async function loadSettings(): Promise<Settings> {
+  const raw = await getStore().read(SETTINGS_KEY);
+  if (!raw) return {};
   try {
-    return JSON.parse(readFileSync(FILE, 'utf8')) as Settings;
+    return JSON.parse(raw) as Settings;
   } catch {
     return {};
   }
 }
 
-export function saveSettings(patch: Settings): Settings {
-  const next: Settings = { ...loadSettings() };
+export async function saveSettings(patch: Settings): Promise<Settings> {
+  const next: Settings = { ...(await loadSettings()) };
   for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
     const text = typeof value === 'string' ? value.trim() : '';
     if (text) next[key] = text;
     else delete next[key];
   }
-  mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-  renameSync(tmp, FILE);
+  await getStore().write(SETTINGS_KEY, JSON.stringify(next, null, 2));
   applySettings(next);
   return next;
 }

@@ -1,9 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import type { AcceptanceCriterion, TestCase } from '../types.js';
 import { pad } from '../util.js';
+import { getStore } from './storage.js';
 
 export interface StorySource {
   name: string;
@@ -32,66 +29,67 @@ interface Db {
   stories: StoredStory[];
 }
 
-const DATA_DIR =
-  process.env.S2C_DATA_DIR ?? fileURLToPath(new URL('../../data', import.meta.url));
-const DB_FILE = join(DATA_DIR, 'db.json');
+const DB_KEY = 'db';
 
 let cache: Db | null = null;
+let loaded = false;
 
-function load(): Db {
-  if (cache) return cache;
-  if (!existsSync(DB_FILE)) {
-    cache = { stories: [] };
-    return cache;
-  }
-  cache = JSON.parse(readFileSync(DB_FILE, 'utf8')) as Db;
+async function load(): Promise<Db> {
+  if (cache && loaded) return cache;
+  const raw = await getStore().read(DB_KEY);
+  cache = raw ? (JSON.parse(raw) as Db) : { stories: [] };
+  loaded = true;
   return cache;
 }
 
-function persist(db: Db): void {
-  mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${DB_FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-  renameSync(tmp, DB_FILE);
+async function persist(db: Db): Promise<void> {
+  await getStore().write(DB_KEY, JSON.stringify(db, null, 2));
   cache = db;
+  loaded = true;
 }
 
-export function listStories(): StoredStory[] {
-  return load()
-    .stories.map((s) => ({ ...s, testCases: s.testCases }))
+export async function listStories(): Promise<StoredStory[]> {
+  const db = await load();
+  return db.stories
+    .map((s) => ({ ...s, testCases: s.testCases }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export function getStory(id: string): StoredStory | undefined {
-  return load().stories.find((s) => s.id === id);
+export async function getStory(id: string): Promise<StoredStory | undefined> {
+  const db = await load();
+  return db.stories.find((s) => s.id === id);
 }
 
-export function storyIdExists(id: string): boolean {
-  return load().stories.some((s) => s.id === id);
+export async function storyIdExists(id: string): Promise<boolean> {
+  const db = await load();
+  return db.stories.some((s) => s.id === id);
 }
 
-export function addStory(story: StoredStory): StoredStory {
-  const db = load();
+export async function addStory(story: StoredStory): Promise<StoredStory> {
+  const db = await load();
   db.stories.push(story);
-  persist(db);
+  await persist(db);
   return story;
 }
 
-export function updateStory(id: string, patch: Partial<StoredStory>): StoredStory | undefined {
-  const db = load();
+export async function updateStory(
+  id: string,
+  patch: Partial<StoredStory>,
+): Promise<StoredStory | undefined> {
+  const db = await load();
   const story = db.stories.find((s) => s.id === id);
   if (!story) return undefined;
   Object.assign(story, patch, { updatedAt: new Date().toISOString() });
-  persist(db);
+  await persist(db);
   return story;
 }
 
-export function removeStory(id: string): boolean {
-  const db = load();
+export async function removeStory(id: string): Promise<boolean> {
+  const db = await load();
   const before = db.stories.length;
   db.stories = db.stories.filter((s) => s.id !== id);
   if (db.stories.length === before) return false;
-  persist(db);
+  await persist(db);
   return true;
 }
 
@@ -103,6 +101,6 @@ export function nextTestCaseId(story: StoredStory): string {
   return `TC-${pad(max + 1)}`;
 }
 
-export function touch(story: StoredStory): void {
-  updateStory(story.id, { testCases: story.testCases });
+export async function touch(story: StoredStory): Promise<void> {
+  await updateStory(story.id, { testCases: story.testCases });
 }

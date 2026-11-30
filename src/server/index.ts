@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import express, { type Request, type Response } from 'express';
@@ -35,15 +36,51 @@ import {
 import { extractJiraKey, fetchJiraStory, jiraConfigured } from './jira.js';
 import { extractText } from './extract.js';
 import { applySettings, llmConfigured, loadSettings, saveSettings } from './settings.js';
+import { storageLabel } from './storage.js';
 import { toPlaywrightSpec } from '../codegen/playwright.js';
 import { seleniumClassName, toSeleniumJava } from '../codegen/selenium.js';
 
-applySettings(loadSettings());
+// Load stored settings once at boot and prime the environment. Every request
+// awaits this so a serverless cold start never serves a half-configured app.
+export const settingsReady = loadSettings().then((saved) => applySettings(saved));
 
 const app = express();
 app.use(express.json({ limit: '30mb' }));
+
+// Wait for stored settings before handling any request. On a serverless host
+// this runs once per cold start; the promise resolves immediately afterwards.
+app.use(async (_req, _res, next) => {
+  try {
+    await settingsReady;
+  } catch {
+    // a failed settings read must not take the whole app down
+  }
+  next();
+});
+
+/**
+ * `web/` sits beside `src/`, but a bundled or compiled deploy may resolve
+ * elsewhere. Try the usual candidates and serve the first that exists.
+ */
+function resolveWebDir(): string {
+  const candidates = [
+    new URL('../../web', import.meta.url),
+    new URL('../web', import.meta.url),
+    new URL('./web', import.meta.url),
+  ];
+  for (const url of candidates) {
+    try {
+      const dir = fileURLToPath(url);
+      if (existsSync(dir)) return dir;
+    } catch {
+      // ignore malformed candidate
+    }
+  }
+  return process.cwd();
+}
+
 app.use(
-  express.static(fileURLToPath(new URL('../../web', import.meta.url)), {
+  express.static(resolveWebDir(), {
     setHeaders: (res) => res.setHeader('cache-control', 'no-store'),
   }),
 );
@@ -94,8 +131,18 @@ app.get('/api/config', (_req, res) => {
   });
 });
 
-app.get('/api/settings', (_req, res) => {
-  const s = loadSettings();
+app.get('/api/config', (_req, res) => {
+  res.json({
+    jira: jiraConfigured(),
+    llm: llmConfigured(),
+    llmModel: process.env.LLM_MODEL ?? 'gpt-4o-mini',
+    llmBaseUrl: process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
+    storage: storageLabel(),
+  });
+});
+
+app.get('/api/settings', async (_req, res) => {
+  const s = await loadSettings();
   res.json({
     llmBaseUrl: s.llmBaseUrl ?? process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
     llmModel: s.llmModel ?? process.env.LLM_MODEL ?? 'gpt-4o-mini',
@@ -106,13 +153,13 @@ app.get('/api/settings', (_req, res) => {
   });
 });
 
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', async (req, res) => {
   const body = req.body ?? {};
   const patch: Record<string, string> = {};
   for (const key of ['llmBaseUrl', 'llmModel', 'llmApiKey', 'jiraBaseUrl', 'jiraEmail', 'jiraToken']) {
     if (typeof body[key] === 'string') patch[key] = body[key];
   }
-  saveSettings(patch);
+  await saveSettings(patch);
   res.json({ ok: true, llm: llmConfigured(), jira: jiraConfigured() });
 });
 
@@ -216,9 +263,10 @@ app.get('/api/sample/export', async (req, res) => {
   }
 });
 
-app.get('/api/stories', (_req, res) => {
+app.get('/api/stories', async (_req, res) => {
+  const stories = await listStories();
   res.json(
-    listStories().map((s) => ({
+    stories.map((s) => ({
       id: s.id,
       title: s.title,
       link: s.link,
@@ -229,8 +277,8 @@ app.get('/api/stories', (_req, res) => {
   );
 });
 
-app.get('/api/stories/:id', (req, res) => {
-  const story = getStory(req.params.id);
+app.get('/api/stories/:id', async (req, res) => {
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   res.json(withDocuments(story));
 });
@@ -271,7 +319,7 @@ app.post('/api/stories', async (req: Request, res: Response) => {
     const parsed = parseStory(combined, { id: forcedId, source: finalLink });
     if (title) parsed.title = String(title);
 
-    const uniqueId = ensureUniqueId(parsed.id);
+    const uniqueId = await ensureUniqueId(parsed.id);
     const now = new Date().toISOString();
     const story: StoredStory = {
       id: uniqueId,
@@ -295,7 +343,7 @@ app.post('/api/stories', async (req: Request, res: Response) => {
 
     const { result, warning } = await runGeneration(story, Boolean(useLlm));
     story.testCases = result.testCases;
-    addStory(story);
+    await addStory(story);
     const payload = withDocuments(story);
     res.status(201).json(warning ? { ...payload, warning } : payload);
   } catch (error) {
@@ -304,12 +352,12 @@ app.post('/api/stories', async (req: Request, res: Response) => {
 });
 
 app.post('/api/stories/:id/generate', async (req, res) => {
-  const story = getStory(req.params.id);
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   try {
     const { result, warning } = await runGeneration(story, Boolean(req.body?.useLlm));
     story.testCases = result.testCases;
-    updateStory(story.id, { testCases: result.testCases });
+    await updateStory(story.id, { testCases: result.testCases });
     const payload = withDocuments(story);
     res.json(warning ? { ...payload, warning } : payload);
   } catch (error) {
@@ -317,43 +365,43 @@ app.post('/api/stories/:id/generate', async (req, res) => {
   }
 });
 
-app.delete('/api/stories/:id', (req, res) => {
-  const ok = removeStory(req.params.id);
+app.delete('/api/stories/:id', async (req, res) => {
+  const ok = await removeStory(req.params.id);
   if (!ok) return res.status(404).json({ error: 'Story not found' });
   res.status(204).end();
 });
 
-app.post('/api/stories/:id/testcases', (req, res) => {
-  const story = getStory(req.params.id);
+app.post('/api/stories/:id/testcases', async (req, res) => {
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   const tc = normalizeCase(req.body ?? {}, story.id, nextTestCaseId(story));
   story.testCases.push(tc);
-  updateStory(story.id, { testCases: story.testCases });
+  await updateStory(story.id, { testCases: story.testCases });
   res.status(201).json(tc);
 });
 
-app.patch('/api/stories/:id/testcases/:tcId', (req, res) => {
-  const story = getStory(req.params.id);
+app.patch('/api/stories/:id/testcases/:tcId', async (req, res) => {
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   const tc = story.testCases.find((t) => t.id === req.params.tcId);
   if (!tc) return res.status(404).json({ error: 'Test case not found' });
   Object.assign(tc, normalizePatch(req.body ?? {}));
-  updateStory(story.id, { testCases: story.testCases });
+  await updateStory(story.id, { testCases: story.testCases });
   res.json(tc);
 });
 
-app.delete('/api/stories/:id/testcases/:tcId', (req, res) => {
-  const story = getStory(req.params.id);
+app.delete('/api/stories/:id/testcases/:tcId', async (req, res) => {
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   const before = story.testCases.length;
   story.testCases = story.testCases.filter((t) => t.id !== req.params.tcId);
   if (story.testCases.length === before) return res.status(404).json({ error: 'Test case not found' });
-  updateStory(story.id, { testCases: story.testCases });
+  await updateStory(story.id, { testCases: story.testCases });
   res.status(204).end();
 });
 
 app.get('/api/stories/:id/export', async (req, res) => {
-  const story = getStory(req.params.id);
+  const story = await getStory(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   const result = toResult(story);
   const format = String(req.query.format ?? 'markdown').toLowerCase();
@@ -500,10 +548,10 @@ async function runGeneration(
   return { result: generateTestCases(parsed, { extraCases, generator }), warning };
 }
 
-function ensureUniqueId(base: string): string {
-  if (!storyIdExists(base)) return base;
+async function ensureUniqueId(base: string): Promise<string> {
+  if (!(await storyIdExists(base))) return base;
   let n = 2;
-  while (storyIdExists(`${base}-${n}`)) n++;
+  while (await storyIdExists(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
 

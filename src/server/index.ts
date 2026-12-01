@@ -128,15 +128,6 @@ app.get('/api/config', (_req, res) => {
     llm: llmConfigured(),
     llmModel: process.env.LLM_MODEL ?? 'gpt-4o-mini',
     llmBaseUrl: process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
-  });
-});
-
-app.get('/api/config', (_req, res) => {
-  res.json({
-    jira: jiraConfigured(),
-    llm: llmConfigured(),
-    llmModel: process.env.LLM_MODEL ?? 'gpt-4o-mini',
-    llmBaseUrl: process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
     storage: storageLabel(),
   });
 });

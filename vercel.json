@@ -1,11 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
   "functions": {
     "api/index.ts": {
       "memory": 1024,
       "maxDuration": 60,
-      "includeFiles": "web/**"
+      "excludeFiles": "{data/**,dist/**,out/**,tests/**,.commandcode/**,public/**}"
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
 }

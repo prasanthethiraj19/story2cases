@@ -4,3 +4,6 @@ data/
 out/
 *.log
 .env
+
+.vercel
+.env*

@@ -141,11 +141,14 @@ async function ocrPdfPages(doc: any, totalPages: number): Promise<string> {
   }
 
   const pages: string[] = [];
-  const limit = Math.min(totalPages, 20);
+  // OCR is the slowest path here, so cap the page count and the render scale.
+  // A serverless function has a hard wall-clock limit; a partial read is far
+  // more useful than a timeout with nothing.
+  const limit = Math.min(totalPages, 10);
 
   for (let i = 1; i <= limit; i++) {
     const page = await doc.getPage(i);
-    const viewport = page.getViewport({ scale: 2 });
+    const viewport = page.getViewport({ scale: 1.5 });
     const target = canvas.createCanvas(
       Math.ceil(viewport.width),
       Math.ceil(viewport.height),

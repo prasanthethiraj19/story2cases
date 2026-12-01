@@ -742,6 +742,17 @@ async function onFileChosen(e) {
   if (!files.length) return;
 
   for (const file of files) {
+    const entry = {
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      text: '',
+      method: 'pending',
+      status: 'reading',
+    };
+    state.docs.push(entry);
+    renderDocs();
+
     try {
       const lower = file.name.toLowerCase();
       const isText =
@@ -750,50 +761,116 @@ async function onFileChosen(e) {
         file.type === 'application/json';
 
       if (isText) {
-        state.docs.push({ name: file.name, text: await file.text(), method: 'text' });
+        entry.text = await file.text();
+        entry.method = 'text';
+        entry.status = 'ready';
       } else {
-        toast(`Reading ${file.name}`);
+        entry.method = /\.pdf$/i.test(lower) ? 'pdf' : 'ocr';
         const dataUrl = await readAsDataURL(file);
         const result = await api('/api/extract', {
           method: 'POST',
           body: JSON.stringify({ name: file.name, mime: file.type, data: dataUrl }),
         });
-        state.docs.push({ name: file.name, text: result.text, method: result.method });
-        if (result.note) toast(result.note);
+        entry.text = result.text;
+        entry.method = result.method;
+        entry.status = 'ready';
+        entry.note = result.note;
       }
     } catch (error) {
+      entry.status = 'error';
+      entry.error = error.message;
       toast(`${file.name}: ${error.message}`, true);
     }
+
+    renderDocs();
   }
 
   e.target.value = '';
   if (!$('#f-title').value && state.docs.length) {
-    const first = state.docs[0].text.split(/\r?\n/).find((l) => l.trim());
-    $('#f-title').value = (first ?? '').replace(/^#+\s*/, '').slice(0, 80);
+    const firstDoc = state.docs.find((d) => d.text);
+    if (firstDoc) {
+      const firstLine = firstDoc.text.split(/\r?\n/).find((l) => l.trim());
+      $('#f-title').value = (firstLine ?? '').replace(/^#+\s*/, '').slice(0, 80);
+    }
   }
-  renderDocs();
-  if (state.docs.length) {
-    $('#link-note').textContent = `${state.docs.length} document${state.docs.length === 1 ? '' : 's'} attached. The story link is optional.`;
+  updateDocNote();
+}
+
+function updateDocNote() {
+  const note = $('#link-note');
+  if (!note) return;
+  const ready = state.docs.filter((d) => d.status === 'ready').length;
+  const failed = state.docs.filter((d) => d.status === 'error').length;
+
+  if (!state.docs.length) {
+    note.textContent =
+      'Markdown, text, JSON, PDF, or a screenshot. Attach several and the cases are generated from all of them together.';
+    return;
   }
+
+  const parts = [
+    `${state.docs.length} file${state.docs.length === 1 ? '' : 's'} attached`,
+    `${ready} ready`,
+  ];
+  if (failed) parts.push(`${failed} failed`);
+  note.textContent = `${parts.join(' · ')}. The story link is optional.`;
+}
+
+function docStatusChip(doc) {
+  if (doc.status === 'reading') return '<span class="chip type">reading…</span>';
+  if (doc.status === 'error') return '<span class="chip p0">failed</span>';
+  return '<span class="chip ok">ready</span>';
+}
+
+function humanSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fileIcon(doc) {
+  const name = doc.name.toLowerCase();
+  if (name.endsWith('.pdf')) return 'PDF';
+  if (/\.(png|jpe?g|webp|gif|bmp|tiff?)$/.test(name)) return 'IMG';
+  if (name.endsWith('.json')) return 'JSON';
+  if (/\.(md|markdown)$/.test(name)) return 'MD';
+  if (/\.(csv)$/.test(name)) return 'CSV';
+  return 'TXT';
 }
 
 function renderDocs() {
   const list = $('#docs-list');
+  if (!list) return;
+
   list.innerHTML = state.docs
     .map(
       (d, i) => `
-      <li class="doc-item">
-        <span>${esc(d.name)}<span class="doc-meta"> · ${d.text.length.toLocaleString()} chars · ${esc(d.method ?? 'text')}</span></span>
+      <li class="doc-item ${d.status === 'error' ? 'is-error' : ''}">
+        <span class="doc-kind">${esc(fileIcon(d))}</span>
+        <div class="doc-main">
+          <div class="doc-name">${esc(d.name)}</div>
+          <div class="doc-meta">
+            ${d.size != null ? humanSize(d.size) : ''}
+            ${d.status === 'ready' && d.text ? ` · ${d.text.length.toLocaleString()} chars` : ''}
+            ${d.method && d.status === 'ready' ? ` · ${esc(d.method)}` : ''}
+          </div>
+          ${d.status === 'error' ? `<div class="doc-error">${esc(d.error ?? 'Could not read this file')}</div>` : ''}
+        </div>
+        ${docStatusChip(d)}
         <button class="btn icon danger" type="button" data-doc-remove="${i}" aria-label="Remove ${esc(d.name)}">×</button>
       </li>`,
     )
     .join('');
+
   for (const b of list.querySelectorAll('[data-doc-remove]')) {
     b.onclick = () => {
       state.docs.splice(Number(b.dataset.docRemove), 1);
       renderDocs();
+      updateDocNote();
     };
   }
+
+  updateDocNote();
 }
 
 function readAsDataURL(file) {

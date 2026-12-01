@@ -6,7 +6,8 @@
     "api/index.ts": {
       "memory": 1024,
       "maxDuration": 60,
-      "excludeFiles": "{data/**,dist/**,out/**,tests/**,.commandcode/**,public/**}"
+      "includeFiles": "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "excludeFiles": "{data/**,dist/**,out/**,tests/**,.commandcode/**,public/**,examples/**}"
     }
   },
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]

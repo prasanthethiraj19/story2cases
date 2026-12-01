@@ -31,6 +31,8 @@ async function extractPdf(buffer: Buffer): Promise<ExtractResult> {
     disableFontFace: true,
   };
   if (canvasLib) params.CanvasFactory = makeCanvasFactory(canvasLib);
+  const worker = await resolvePdfWorker(pdfjs);
+  if (worker) params.worker = worker;
 
   const doc = await pdfjs.getDocument(params).promise;
 
@@ -70,6 +72,32 @@ async function extractPdf(buffer: Buffer): Promise<ExtractResult> {
 async function loadCanvasLib(): Promise<any | null> {
   try {
     return await import('@napi-rs/canvas');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * pdf.js resolves its worker through a relative import that does not survive a
+ * serverless bundle. Look for the worker file next to the resolved package and
+ * fall back to disabling the worker so extraction still works.
+ */
+async function resolvePdfWorker(pdfjs: any): Promise<any | null> {
+  try {
+    const { createRequire } = await import('node:module');
+    const { pathToFileURL } = await import('node:url');
+    const require = createRequire(import.meta.url);
+    const entry = require.resolve('pdfjs-dist/legacy/build/pdf.mjs');
+    const workerPath = entry.replace(/pdf\.mjs$/, 'pdf.worker.mjs');
+    const { existsSync } = await import('node:fs');
+    if (!existsSync(workerPath)) return null;
+
+    const workerModule: any = await import(pathToFileURL(workerPath).href);
+    const WorkerMessageHandler =
+      workerModule?.WorkerMessageHandler ?? workerModule?.default?.WorkerMessageHandler;
+    if (!WorkerMessageHandler) return null;
+
+    return { WorkerMessageHandler };
   } catch {
     return null;
   }

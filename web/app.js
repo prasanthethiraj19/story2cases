@@ -946,8 +946,24 @@ async function createStory() {
         useLlm: $('#f-llm').checked,
       }),
     });
-    await loadStories();
-    await loadStory(story.id);
+    // Render straight from the POST response. When storage is not durable the
+    // follow-up GET can miss the story, so never rely on it for first render.
+    state.current = story;
+    state.openCase = null;
+    const summary = {
+      id: story.id,
+      title: story.title,
+      link: story.link,
+      tags: story.tags ?? [],
+      caseCount: story.testCases.length,
+      updatedAt: story.updatedAt,
+    };
+    state.stories = [summary, ...state.stories.filter((s) => s.id !== story.id)];
+    renderStoryList();
+    renderDetail();
+    // Refresh in the background; a non-durable backend may not have it yet.
+    loadStories().catch(() => {});
+
     if (story.warning) toast(story.warning, true);
     else toast(`${story.testCases.length} cases generated.`);
   } catch (error) {

@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,12 +21,41 @@ import { fileURLToPath } from 'node:url';
  * `KV_REST_API_*` environment variables are accepted.
  */
 export interface KeyValueStore {
-  readonly kind: 'file' | 'upstash';
+  readonly kind: 'file' | 'upstash' | 'memory';
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
 }
 
 const DEFAULT_DATA_DIR = fileURLToPath(new URL('../../data', import.meta.url));
+
+/**
+ * A read-only filesystem cannot be written to at all. Vercel's is like that:
+ * only `/tmp` is writable and it is discarded between invocations.
+ */
+function fileStorageUsable(): boolean {
+  try {
+    mkdirSync(DEFAULT_DATA_DIR, { recursive: true });
+    const probe = join(DEFAULT_DATA_DIR, '.writable');
+    writeFileSync(probe, 'ok', 'utf8');
+    rmSync(probe, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+class MemoryStore implements KeyValueStore {
+  readonly kind = 'memory' as const;
+  private readonly map = new Map<string, string>();
+
+  async read(key: string): Promise<string | null> {
+    return this.map.get(key) ?? null;
+  }
+
+  async write(key: string, value: string): Promise<void> {
+    this.map.set(key, value);
+  }
+}
 
 class FileStore implements KeyValueStore {
   readonly kind = 'file' as const;
@@ -93,12 +129,27 @@ let instance: KeyValueStore | null = null;
 
 export function getStore(): KeyValueStore {
   if (instance) return instance;
+
   const remote = upstashConfig();
-  instance = remote ? new UpstashStore(remote.base, remote.token) : new FileStore();
+  if (remote) {
+    instance = new UpstashStore(remote.base, remote.token);
+  } else if (fileStorageUsable()) {
+    instance = new FileStore();
+  } else {
+    // No database configured and no writable disk: keep working in memory so
+    // generation succeeds. Data does not survive the invocation.
+    instance = new MemoryStore();
+  }
   return instance;
 }
 
 export function storageLabel(): string {
   const store = getStore();
-  return store.kind === 'upstash' ? 'upstash-redis' : 'local-files';
+  if (store.kind === 'upstash') return 'upstash-redis';
+  if (store.kind === 'memory') return 'in-memory (not persistent)';
+  return 'local-files';
+}
+
+export function storageIsDurable(): boolean {
+  return getStore().kind !== 'memory';
 }

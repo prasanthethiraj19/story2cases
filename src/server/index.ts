@@ -36,7 +36,7 @@ import {
 import { extractJiraKey, fetchJiraStory, jiraConfigured } from './jira.js';
 import { extractText } from './extract.js';
 import { applySettings, llmConfigured, loadSettings, saveSettings } from './settings.js';
-import { storageLabel } from './storage.js';
+import { storageLabel, storageIsDurable } from './storage.js';
 import { toPlaywrightSpec } from '../codegen/playwright.js';
 import { seleniumClassName, toSeleniumJava } from '../codegen/selenium.js';
 
@@ -336,7 +336,15 @@ app.post('/api/stories', async (req: Request, res: Response) => {
     story.testCases = result.testCases;
     await addStory(story);
     const payload = withDocuments(story);
-    res.status(201).json(warning ? { ...payload, warning } : payload);
+
+    const notices = [warning];
+    if (!storageIsDurable()) {
+      notices.push(
+        'Storage is not configured on this deployment, so this story is not saved. Connect Upstash Redis (KV_REST_API_URL / KV_REST_API_TOKEN) to keep stories between visits.',
+      );
+    }
+    const notice = notices.filter(Boolean).join(' ');
+    res.status(201).json(notice ? { ...payload, warning: notice } : payload);
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }

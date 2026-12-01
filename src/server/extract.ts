@@ -175,15 +175,50 @@ async function ocrBuffer(buffer: Buffer): Promise<string> {
     throw new Error('OCR is not available. Paste the story text instead.');
   }
 
-  const worker = await tesseract.createWorker('eng');
+  // On a serverless host the language data is not on disk, so tesseract tries
+  // to download it on every cold start. Give that a hard budget and fail with
+  // an actionable message rather than hanging until the function is killed.
+  const timeoutMs = Number(process.env.OCR_TIMEOUT_MS ?? 45000);
+  const workerPromise = tesseract.createWorker('eng');
+
+  let worker: any;
   try {
-    const { data } = await worker.recognize(buffer);
-    return String(data?.text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+    worker = await withTimeout(workerPromise, timeoutMs, () =>
+      new Error(
+        'OCR timed out preparing the language data. On a hosted deployment, upload a text-based PDF or paste the story text instead of a scanned image.',
+      ),
+    );
   } catch (error) {
-    throw new Error(`OCR failed: ${(error as Error).message}.`);
+    workerPromise.then((w: any) => w?.terminate?.()).catch(() => undefined);
+    throw error;
+  }
+
+  try {
+    const result: any = await withTimeout(worker.recognize(buffer), timeoutMs, () =>
+      new Error('OCR timed out reading the page. Try a smaller or sharper scan, or paste the text.'),
+    );
+    return String(result?.data?.text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+  } catch (error) {
+    throw new Error(`${(error as Error).message}`);
   } finally {
     await worker.terminate().catch(() => undefined);
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, makeError: () => Error): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(makeError()), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 /**

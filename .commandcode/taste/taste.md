@@ -8,3 +8,4 @@
 ## UI
 
 - Wants user actions to visibly change the UI — every uploaded/attached item should appear immediately with its status (including failures and the reason), never fail silently. Confidence: 0.6
+- For visual/branding decisions (icons, favicons, etc.) prefers being shown a small set of sample options to choose from — ideally previewed at real render sizes — rather than the assistant picking one unilaterally. Confidence: 0.55

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>story2cases · favicon options</title>
+    <style>
+      :root {
+        --bg: #0e0d18;
+        --surface: #191827;
+        --line: #313043;
+        --text: #efeff8;
+        --muted: #c1c0d3;
+        --accent: #bb8dff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 40px;
+        background: var(--bg); color: var(--text);
+        font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+      }
+      h1 { font-size: 22px; margin: 0 0 6px; }
+      p.lede { color: var(--muted); margin: 0 0 32px; max-width: 62ch; }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+      .card {
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+        padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      }
+      .head { display: flex; align-items: center; gap: 10px; }
+      .head b { font-size: 14px; }
+      .head span { color: var(--muted); font-size: 12px; margin-left: auto; font-family: ui-monospace, Consolas, monospace; }
+      .sizes { display: flex; align-items: center; gap: 16px; }
+      .sizes img { display: block; }
+      .tabbar {
+        display: flex; align-items: center; gap: 8px;
+        background: #131220; border: 1px solid var(--line);
+        border-radius: 8px; padding: 8px;
+      }
+      .tab {
+        display: flex; align-items: center; gap: 8px;
+        background: #2c2b3e; border-radius: 6px 6px 0 0;
+        padding: 6px 10px; font-size: 12px; max-width: 200px;
+      }
+      .tab img { width: 16px; height: 16px; flex: none; }
+      .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--accent); }
+      @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>Favicon options</h1>
+    <p class="lede">
+      Each option shown at 16, 24, 32, 48 and 64 px, plus a simulated browser tab.
+      Pick one and tell me the name; I will wire it into the app.
+    </p>
+    <div class="grid" id="grid"></div>
+
+    <script>
+      const options = [
+        { file: 'check.svg', name: 'Check', note: 'A tick on accent — reads as "verified"' },
+        { file: 'doc-check.svg', name: 'Doc + check', note: 'A document with a tick — "test cases"' },
+        { file: 'grid.svg', name: 'Quad grid', note: 'Four tiles — matrix / coverage' },
+        { file: 'bars.svg', name: 'Bars', note: 'Ascending bars — metrics and reports' },
+        { file: 'spark.svg', name: 'Spark outline', note: 'Star on dark — "AI generated"' },
+        { file: 'spark-solid.svg', name: 'Spark solid', note: 'Solid star on accent — boldest' },
+      ];
+
+      const grid = document.getElementById('grid');
+      for (const opt of options) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="head">
+            <b>${opt.name}</b>
+            <span>${opt.file}</span>
+          </div>
+          <div class="sizes">
+            ${[16, 24, 32, 48, 64].map((s) => `<img src="${opt.file}" width="${s}" height="${s}" alt="">`).join('')}
+          </div>
+          <div class="tabbar">
+            <div class="tab"><img src="${opt.file}" alt=""><span>story2cases</span></div>
+            <div class="tab" style="opacity:.4"><img src="${opt.file}" alt=""><span>story2cases</span></div>
+          </div>
+          <code>${opt.note}</code>
+        `;
+        grid.appendChild(card);
+      }
+    </script>
+  </body>
+</html>
